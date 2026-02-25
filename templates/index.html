@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Analizador Sintáctico CURP</title>
+    <style>
+        body { font-family: Arial; margin: 40px; }
+        input, select { margin: 5px 0; padding: 5px; }
+        .tokens { margin-top: 20px; background: #f2f2f2; padding: 10px; }
+        .error { color: red; }
+        .curp { font-size: 20px; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<h2>Generador de CURP con GLC</h2>
+
+<form method="POST">
+    <input type="text" name="nombre" placeholder="Nombre" required><br>
+    <input type="text" name="paterno" placeholder="Apellido Paterno" required><br>
+    <input type="text" name="materno" placeholder="Apellido Materno" required><br>
+    <input type="date" name="fecha" required><br>
+
+    <select name="sexo">
+        <option value="H">Hombre</option>
+        <option value="M">Mujer</option>
+    </select><br>
+
+    <select name="estado">
+        <option value="Chihuahua">Chihuahua</option>
+        <option value="Veracruz">Veracruz</option>
+    </select><br>
+
+    <button type="submit">Analizar y Generar CURP</button>
+</form>
+
+{{if .Tokens}}
+<div class="tokens">
+    <h3>Tokens Reconocidos:</h3>
+    <ul>
+        {{range .Tokens}}
+        <li>{{.}}</li>
+        {{end}}
+    </ul>
+</div>
+{{end}}
+
+{{if .CURP}}
+<div class="curp">
+    CURP Generada: {{.CURP}}
+</div>
+{{end}}
+
+{{if .ErrorMsg}}
+<div class="error">
+    {{.ErrorMsg}}
+</div>
+{{end}}
+
+</body>
+</html>

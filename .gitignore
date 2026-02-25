@@ -1,0 +1,4 @@
+main
+*.exe
+*.wasm
+.DS_Store
