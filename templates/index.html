@@ -1,60 +1,166 @@
 <!DOCTYPE html>
 <html>
 <head>
-    <title>Analizador Sintáctico CURP</title>
+    <title>Generador de CURP</title>
+    <meta charset="UTF-8">
     <style>
-        body { font-family: Arial; margin: 40px; }
-        input, select { margin: 5px 0; padding: 5px; }
-        .tokens { margin-top: 20px; background: #f2f2f2; padding: 10px; }
-        .error { color: red; }
-        .curp { font-size: 20px; font-weight: bold; }
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            background: linear-gradient(135deg, #e8f5e9, #c8e6c9);
+            margin: 0;
+            padding: 40px;
+        }
+
+        h2 {
+            text-align: center;
+            color: #2e7d32;
+            margin-bottom: 30px;
+        }
+
+        .main-container {
+            display: flex;
+            gap: 30px;
+            justify-content: center;
+            align-items: flex-start;
+        }
+
+        .form-card, .result-card {
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            width: 400px;
+        }
+
+        input, select {
+            width: 100%;
+            padding: 10px;
+            margin: 8px 0;
+            border-radius: 8px;
+            border: 1px solid #c8e6c9;
+            outline: none;
+            transition: 0.3s;
+        }
+
+        input:focus, select:focus {
+            border-color: #4caf50;
+            box-shadow: 0 0 5px #4caf50;
+        }
+
+        button {
+            width: 100%;
+            padding: 12px;
+            margin-top: 15px;
+            background: linear-gradient(135deg, #4caf50, #2e7d32);
+            border: none;
+            border-radius: 8px;
+            color: white;
+            font-size: 16px;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+
+        button:hover {
+            background: linear-gradient(135deg, #2e7d32, #1b5e20);
+        }
+
+        .curp-title {
+            color: #2e7d32;
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+
+        .curp-value {
+            font-size: 22px;
+            font-weight: bold;
+            color: #1b5e20;
+            letter-spacing: 2px;
+            margin-bottom: 15px;
+        }
+
+        .proceso {
+            background: #f1f8e9;
+            padding: 10px;
+            border-radius: 8px;
+            max-height: 250px;
+            overflow-y: auto;
+        }
+
+        .proceso li {
+            font-size: 14px;
+            margin-bottom: 5px;
+        }
+
+        .error {
+            color: red;
+            font-weight: bold;
+        }
+
+        /* Responsive */
+        @media(max-width: 900px) {
+            .main-container {
+                flex-direction: column;
+                align-items: center;
+            }
+        }
+
     </style>
 </head>
 <body>
 
-<h2>Generador de CURP con GLC</h2>
+<h2>Generador de CURP</h2>
 
-<form method="POST">
-    <input type="text" name="nombre" placeholder="Nombre" required><br>
-    <input type="text" name="paterno" placeholder="Apellido Paterno" required><br>
-    <input type="text" name="materno" placeholder="Apellido Materno" required><br>
-    <input type="date" name="fecha" required><br>
+<div class="main-container">
 
-    <select name="sexo">
-        <option value="H">Hombre</option>
-        <option value="M">Mujer</option>
-    </select><br>
+    <!-- FORMULARIO -->
+    <div class="form-card">
+        <form method="POST">
+            <input type="text" name="nombre" placeholder="Nombre(s)" required>
+            <input type="text" name="paterno" placeholder="Apellido Paterno" required>
+            <input type="text" name="materno" placeholder="Apellido Materno" required>
+            <input type="date" name="fecha" required>
 
-    <select name="estado">
-        <option value="Chihuahua">Chihuahua</option>
-        <option value="Veracruz">Veracruz</option>
-    </select><br>
+            <select name="sexo">
+                <option value="H">Hombre</option>
+                <option value="M">Mujer</option>
+            </select>
 
-    <button type="submit">Analizar y Generar CURP</button>
-</form>
+            <select name="estado">
+                <option value="Chihuahua">Chihuahua</option>
+                <option value="Veracruz">Veracruz</option>
+            </select>
 
-{{if .Tokens}}
-<div class="tokens">
-    <h3>Tokens Reconocidos:</h3>
-    <ul>
-        {{range .Tokens}}
-        <li>{{.}}</li>
+            <button type="submit">Generar CURP</button>
+        </form>
+    </div>
+
+    <!-- RESULTADO -->
+    <div class="result-card">
+
+        {{if .CURP}}
+        <div class="curp-title">CURP Generada:</div>
+        <div class="curp-value">
+            {{.CURP}}
+        </div>
+
+        <div class="proceso">
+            <ul>
+                {{range .Proceso}}
+                <li>{{.}}</li>
+                {{end}}
+            </ul>
+        </div>
         {{end}}
-    </ul>
-</div>
-{{end}}
 
-{{if .CURP}}
-<div class="curp">
-    CURP Generada: {{.CURP}}
-</div>
-{{end}}
+        {{if .ErrorMsg}}
+        <div class="error">
+            {{.ErrorMsg}}
+        </div>
+        {{end}}
 
-{{if .ErrorMsg}}
-<div class="error">
-    {{.ErrorMsg}}
+    </div>
+
 </div>
-{{end}}
 
 </body>
 </html>

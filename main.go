@@ -4,27 +4,28 @@ import (
 	"fmt"
 	"html/template"
 	"net/http"
-	"regexp"
 	"strings"
+	"time"
 	"unicode"
 )
 
 type Resultado struct {
-	Tokens   []string
+	Proceso  []string
 	CURP     string
 	ErrorMsg string
 }
 
 var estados = map[string]string{
 	"CHIHUAHUA": "CH",
-	"VERACRUZ":  "VZ",
+	"VERACRUZ":  "VE",
 }
 
 // =====================
 // ANALISIS LEXICO
 // =====================
 
-func esLetras(s string) bool {
+// Validar solo letras y espacios
+func soloLetras(s string) bool {
 	for _, r := range s {
 		if !unicode.IsLetter(r) && r != ' ' {
 			return false
@@ -33,127 +34,44 @@ func esLetras(s string) bool {
 	return true
 }
 
-func analizarLexico(nombre, paterno, materno, fecha, sexo, estado string) ([]string, bool) {
-
-	tokens := []string{}
-
-	if esLetras(nombre) {
-		tokens = append(tokens, "NOMBRE → LETRAS")
-	} else {
-		return tokens, false
-	}
-
-	if esLetras(paterno) {
-		tokens = append(tokens, "PATERNO → LETRAS")
-	} else {
-		return tokens, false
-	}
-
-	if esLetras(materno) {
-		tokens = append(tokens, "MATERNO → LETRAS")
-	} else {
-		return tokens, false
-	}
-
-	regFecha := regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`)
-	if regFecha.MatchString(fecha) {
-		tokens = append(tokens, "FECHA → AÑO-MES-DIA")
-	} else {
-		return tokens, false
-	}
-
-	if sexo == "H" || sexo == "M" {
-		tokens = append(tokens, "SEXO → H | M")
-	} else {
-		return tokens, false
-	}
-
-	if _, ok := estados[strings.ToUpper(estado)]; ok {
-		tokens = append(tokens, "ESTADO → CHIHUAHUA | VERACRUZ")
-	} else {
-		return tokens, false
-	}
-
-	return tokens, true
+// Validar longitud mínima
+func longitudValida(s string) bool {
+	s = strings.ReplaceAll(s, " ", "")
+	return len(s) >= 3
 }
 
 // =====================
-// GENERAR CURP
+// VALIDAR FECHA
 // =====================
 
-func consonanteInterna(s string) string {
-	s = strings.ToUpper(s)
-	for i := 1; i < len(s); i++ {
-		if !strings.ContainsAny(string(s[i]), "AEIOU") {
-			return string(s[i])
-		}
-	}
-	return "X"
-}
+func validarFecha(fecha string) (bool, string) {
 
-func generarCURP(nombre, paterno, materno, fecha, sexo, estado string) string {
-
-nombre = strings.ToUpper(nombre)
-paterno = limpiarApellido(paterno)
-materno = limpiarApellido(materno)
-
-	curp := string(paterno[0])
-
-	for i := 1; i < len(paterno); i++ {
-		if strings.ContainsAny(string(paterno[i]), "AEIOU") {
-			curp += string(paterno[i])
-			break
-		}
+	layout := "2006-01-02"
+	fechaParseada, err := time.Parse(layout, fecha)
+	if err != nil {
+		return false, "Formato de fecha inválido."
 	}
 
-	curp += string(materno[0])
-	curp += string(nombre[0])
-	curp += fecha[2:4] + fecha[5:7] + fecha[8:10]
-	curp += sexo
-	curp += estados[strings.ToUpper(estado)]
-	curp += consonanteInterna(paterno)
-	curp += consonanteInterna(materno)
-	curp += consonanteInterna(nombre)
-	curp += "00"
+	hoy := time.Now()
 
-	return curp
+	// No permitir fecha futura
+	if fechaParseada.After(hoy) {
+		return false, "La fecha no puede ser futura."
+	}
+
+	// No permitir mayor a 110 años
+	limite := hoy.AddDate(-110, 0, 0)
+	if fechaParseada.Before(limite) {
+		return false, "La edad mayor a 110 años no es válida."
+	}
+
+	return true, ""
 }
 
 // =====================
-// SERVIDOR
+// LIMPIAR APELLIDOS
 // =====================
 
-func handler(w http.ResponseWriter, r *http.Request) {
-
-	tmpl := template.Must(template.ParseFiles("templates/index.html"))
-
-	if r.Method == http.MethodPost {
-
-		nombre := r.FormValue("nombre")
-		paterno := r.FormValue("paterno")
-		materno := r.FormValue("materno")
-		fecha := r.FormValue("fecha")
-		sexo := r.FormValue("sexo")
-		estado := r.FormValue("estado")
-
-		tokens, ok := analizarLexico(nombre, paterno, materno, fecha, sexo, estado)
-
-		res := Resultado{
-			Tokens: tokens,
-		}
-
-		if !ok {
-			res.ErrorMsg = "Error sintáctico: La entrada no cumple la gramática."
-		} else {
-			res.CURP = generarCURP(nombre, paterno, materno, fecha, sexo, estado)
-		}
-
-		tmpl.Execute(w, res)
-		return
-	}
-
-	tmpl.Execute(w, nil)
-}
 func limpiarApellido(apellido string) string {
 	particulas := []string{"DE", "DEL", "LA", "LAS", "LOS", "MC", "MAC", "VAN", "VON"}
 
@@ -176,6 +94,157 @@ func limpiarApellido(apellido string) string {
 	}
 
 	return strings.TrimSpace(resultado)
+}
+
+// =====================
+// GENERAR CURP
+// =====================
+
+func consonanteInterna(s string) string {
+	s = strings.ToUpper(s)
+	for i := 1; i < len(s); i++ {
+		if !strings.ContainsAny(string(s[i]), "AEIOU") {
+			return string(s[i])
+		}
+	}
+	return "X"
+}
+
+func generarCURP(nombre, paterno, materno, fecha, sexo, estado string) (string, []string) {
+
+	proceso := []string{}
+
+	nombre = strings.ToUpper(nombre)
+	paterno = limpiarApellido(paterno)
+	materno = limpiarApellido(materno)
+
+	if len(nombre) == 0 || len(paterno) == 0 || len(materno) == 0 {
+		return "", []string{"Formato de CURP no válido"}
+	}
+
+	curp := ""
+
+	// Letra inicial paterno
+	curp += string(paterno[0])
+	proceso = append(proceso, "Letra inicial paterno = "+string(paterno[0]))
+
+	// Primera vocal interna paterno
+	for i := 1; i < len(paterno); i++ {
+		if strings.ContainsAny(string(paterno[i]), "AEIOU") {
+			curp += string(paterno[i])
+			proceso = append(proceso, "Primera vocal interna paterno = "+string(paterno[i]))
+			break
+		}
+	}
+
+	// Letra inicial materno
+	curp += string(materno[0])
+	proceso = append(proceso, "Letra inicial materno = "+string(materno[0]))
+
+	// Primera letra nombre
+	curp += string(nombre[0])
+	proceso = append(proceso, "Primera letra nombre = "+string(nombre[0]))
+
+	// Fecha
+	anio := fecha[2:4]
+	mes := fecha[5:7]
+	dia := fecha[8:10]
+
+	curp += anio + mes + dia
+	proceso = append(proceso, "Año = "+anio)
+	proceso = append(proceso, "Mes = "+mes)
+	proceso = append(proceso, "Día = "+dia)
+
+	// Sexo
+	curp += sexo
+	proceso = append(proceso, "Sexo = "+sexo)
+
+	// Estado
+	estadoCodigo := estados[strings.ToUpper(estado)]
+	curp += estadoCodigo
+	proceso = append(proceso, "Estado = "+estadoCodigo)
+
+	// Consonantes internas
+	c1 := consonanteInterna(paterno)
+	c2 := consonanteInterna(materno)
+	c3 := consonanteInterna(nombre)
+
+	curp += c1 + c2 + c3
+
+	proceso = append(proceso, "Consonante interna paterno = "+c1)
+	proceso = append(proceso, "Consonante interna materno = "+c2)
+	proceso = append(proceso, "Consonante interna nombre = "+c3)
+
+	// Homoclave
+	curp += "00"
+	proceso = append(proceso, "Homoclave = 00")
+
+	return curp, proceso
+}
+
+// =====================
+// SERVIDOR
+// =====================
+
+func handler(w http.ResponseWriter, r *http.Request) {
+
+	tmpl := template.Must(template.ParseFiles("templates/index.html"))
+
+	if r.Method == http.MethodPost {
+
+		nombre := strings.TrimSpace(r.FormValue("nombre"))
+		paterno := strings.TrimSpace(r.FormValue("paterno"))
+		materno := strings.TrimSpace(r.FormValue("materno"))
+		fecha := r.FormValue("fecha")
+		sexo := r.FormValue("sexo")
+		estado := r.FormValue("estado")
+
+		res := Resultado{}
+
+		// Validar nombres
+		if !soloLetras(nombre) || !soloLetras(paterno) || !soloLetras(materno) {
+			res.ErrorMsg = "Formato de CURP no válido"
+			tmpl.Execute(w, res)
+			return
+		}
+
+		if !longitudValida(nombre) || !longitudValida(paterno) || !longitudValida(materno) {
+			res.ErrorMsg = "Formato de CURP no válido"
+			tmpl.Execute(w, res)
+			return
+		}
+
+		// Validar fecha
+		validaFecha, mensaje := validarFecha(fecha)
+		if !validaFecha {
+			res.ErrorMsg = mensaje
+			tmpl.Execute(w, res)
+			return
+		}
+
+		// Validar sexo
+		if sexo != "H" && sexo != "M" {
+			res.ErrorMsg = "Formato de CURP no válido"
+			tmpl.Execute(w, res)
+			return
+		}
+
+		// Validar estado
+		if _, ok := estados[strings.ToUpper(estado)]; !ok {
+			res.ErrorMsg = "Formato de CURP no válido"
+			tmpl.Execute(w, res)
+			return
+		}
+
+		curp, proceso := generarCURP(nombre, paterno, materno, fecha, sexo, estado)
+		res.CURP = curp
+		res.Proceso = proceso
+
+		tmpl.Execute(w, res)
+		return
+	}
+
+	tmpl.Execute(w, nil)
 }
 
 func main() {
